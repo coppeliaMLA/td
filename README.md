@@ -48,6 +48,7 @@ Mark tasks as done by their line numbers:
 
 ```bash
 td done 23 45 12
+td done ccrm:42        # by key:value tag, for a task another tool added
 ```
 
 ### Recurring Tasks
@@ -182,6 +183,11 @@ after them by that.
 A selector that matches nothing is not an error: the JSON is an empty array,
 so "no such task" is something the caller can act on rather than parse out of
 stderr.
+
+`td done` takes the same handles, with one exception: **text is refused**.
+Showing you the three tasks that match "rent" is helpful; completing all three
+is not something reading the output undoes. So `td done 3` and
+`td done ccrm:42` work, and `td done rent` tells you to find the id first.
 
 ## Time Context System
 
