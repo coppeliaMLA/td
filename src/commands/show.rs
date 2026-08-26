@@ -14,6 +14,7 @@
 //! become the clearest possible one.
 
 use crate::output::Printer;
+use crate::selector::Selector;
 use crate::task::Task;
 use crate::todo_file::TodoFile;
 use anyhow::Result;
@@ -25,47 +26,6 @@ pub struct Found {
     /// `"todo"` or `"done"` — whether it is still on the list or archived.
     pub file: &'static str,
     pub path: PathBuf,
-}
-
-/// How a task was asked for.
-enum Selector {
-    /// A line number in `todo.txt`. Not looked for in `done.txt`: the ids
-    /// there are that file's own line numbers and mean something else.
-    Id(usize),
-    /// A `key:value` tag, e.g. `ccrm:42`. The only stable handle.
-    Tag(String, String),
-    /// A case-insensitive scrap of the description.
-    Text(String),
-}
-
-impl Selector {
-    fn parse(raw: &str) -> Self {
-        let trimmed = raw.trim();
-        // `#3` as well as `3`, because that is how the listing reads.
-        let bare = trimmed.strip_prefix('#').unwrap_or(trimmed);
-        if let Ok(id) = bare.parse::<usize>() {
-            return Selector::Id(id);
-        }
-        // A tag needs a key and a value either side of the colon, matching
-        // how `Task` extracts them, so `ccrm:42` is a tag and `:30` is not.
-        if let Some((key, value)) = trimmed.split_once(':') {
-            if !key.is_empty() && !value.is_empty() && !key.contains(char::is_whitespace) {
-                return Selector::Tag(key.to_string(), value.to_string());
-            }
-        }
-        Selector::Text(trimmed.to_lowercase())
-    }
-
-    fn matches(&self, task: &Task, in_todo_file: bool) -> bool {
-        match self {
-            Selector::Id(id) => in_todo_file && task.id == *id,
-            Selector::Tag(key, value) => task
-                .tags
-                .iter()
-                .any(|(k, v)| k.eq_ignore_ascii_case(key) && v == value),
-            Selector::Text(needle) => task.description.to_lowercase().contains(needle),
-        }
-    }
 }
 
 /// Every task matching any of `selectors`, from `todo.txt` and then `done.txt`.

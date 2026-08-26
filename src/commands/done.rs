@@ -1,18 +1,51 @@
+//! `td done` — the one place a task is completed.
+//!
+//! Takes the same handles [`crate::commands::show`] does, minus one: a list
+//! number or a `key:value` tag, but not a scrap of text. Showing you three
+//! tasks that match "rent" is helpful; completing all three is not something
+//! the output can undo.
+//!
+//! The tag is what makes this reachable from outside. ccrm raises tasks here
+//! and stamps `ccrm:42` on the line, so `td done ccrm:42` closes the right one
+//! however far the file has been renumbered since — which is what lets a
+//! button in ccrm's dashboard tick a task off the list rather than quietly
+//! disagreeing with it.
+
 use crate::output::Printer;
+use crate::selector::Selector;
 use crate::todo_file::TodoFile;
 use anyhow::{bail, Result};
 use std::path::Path;
 
-pub fn done(path: &Path, ids: &[usize], printer: &Printer) -> Result<()> {
+pub fn done(path: &Path, selectors: &[String], printer: &Printer) -> Result<()> {
     let mut todo = TodoFile::load(path)?;
     let today = chrono::Local::now().date_naive();
 
+    // Resolve every selector to a list number before touching anything, so a
+    // batch that is half nonsense reports all of it rather than the first bad
+    // one after having already written the file.
+    let mut wanted: Vec<(String, usize)> = Vec::new();
+    let mut not_found: Vec<String> = Vec::new();
+    for raw in selectors {
+        let selector = Selector::parse(raw);
+        if !selector.names_one() {
+            bail!(
+                "`td done` takes ids and key:value tags, not text — \
+                 `td list {raw}` will give you the id"
+            );
+        }
+        match todo.tasks.iter().find(|t| selector.matches(t, true)) {
+            Some(task) => wanted.push((raw.clone(), task.id)),
+            None => not_found.push(raw.clone()),
+        }
+    }
+
     let mut marked = Vec::new();
-    let mut not_found = Vec::new();
     let mut new_tasks = Vec::new();
     let mut rec_warnings = Vec::new();
 
-    for &id in ids {
+    for (_, id) in &wanted {
+        let id = *id;
         if let Some(task) = todo.get_task_mut(id) {
             if task.is_completed {
                 printer.print_warning(&format!("Task {} is already completed", id));
@@ -41,8 +74,6 @@ pub fn done(path: &Path, ids: &[usize], printer: &Printer) -> Result<()> {
                     ));
                 }
             }
-        } else {
-            not_found.push(id);
         }
     }
 

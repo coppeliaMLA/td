@@ -54,9 +54,14 @@ enum Commands {
     },
 
     /// Mark tasks as done
+    ///
+    /// A task is named by its list number (`td done 3`) or by a `key:value`
+    /// tag (`td done ccrm:42`). Text is refused: it would complete everything
+    /// that matched.
     Done {
-        /// Task IDs to mark as done
-        ids: Vec<usize>,
+        /// Task ids or `key:value` tags to mark as done
+        #[arg(required = true)]
+        selectors: Vec<String>,
     },
 
     /// Delete tasks
@@ -231,8 +236,8 @@ fn main() -> Result<()> {
             commands::list(&todo_path, &terms, all, &printer)?;
         }
 
-        Commands::Done { ids } => {
-            commands::done(&todo_path, &ids, &printer)?;
+        Commands::Done { selectors } => {
+            commands::done(&todo_path, &selectors, &printer)?;
         }
 
         Commands::Delete { ids } | Commands::Rm { ids } => {
