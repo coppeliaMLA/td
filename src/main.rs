@@ -2,7 +2,7 @@ use anyhow::Result;
 use clap::{CommandFactory, Parser, Subcommand};
 use clap_complete::{generate, Shell};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use td::commands;
 use td::config::Config;
@@ -132,6 +132,26 @@ enum Commands {
     /// Run automatic time context transitions
     TimeUpdate,
 
+    /// Show everything known about one task, including whether it is done
+    ///
+    /// A task is named by its list number (`td task 3`), by a `key:value` tag
+    /// (`td task ccrm:42`), or by a scrap of its text (`td task rent`). Only
+    /// the tag survives deleting and archiving, which is what makes it the
+    /// handle another tool should stamp on the lines it adds.
+    Task {
+        /// Task ids, `key:value` tags, or text to look for
+        #[arg(required = true)]
+        selectors: Vec<String>,
+
+        /// Print as JSON, for another program to read
+        #[arg(long)]
+        json: bool,
+
+        /// Path to done.txt (default: done.txt beside todo.txt)
+        #[arg(short, long)]
+        done_file: Option<PathBuf>,
+    },
+
     /// Archive completed tasks to done.txt
     Archive {
         /// Path to done.txt file (default: done.txt in same directory as todo.txt)
@@ -256,13 +276,17 @@ fn main() -> Result<()> {
             commands::update::time_update(&todo_path, &printer)?;
         }
 
+        Commands::Task {
+            selectors,
+            json,
+            done_file,
+        } => {
+            let done_path = done_file.unwrap_or_else(|| done_beside(&todo_path));
+            commands::task(&todo_path, &done_path, &selectors, json, &printer)?;
+        }
+
         Commands::Archive { done_file } => {
-            let done_path = done_file.unwrap_or_else(|| {
-                todo_path
-                    .parent()
-                    .map(|p| p.join("done.txt"))
-                    .unwrap_or_else(|| PathBuf::from("done.txt"))
-            });
+            let done_path = done_file.unwrap_or_else(|| done_beside(&todo_path));
             commands::archive(&todo_path, &done_path, &printer)?;
         }
 
@@ -319,6 +343,18 @@ fn handle_config(action: &Option<ConfigAction>, printer: &Printer) -> Result<()>
         }
     }
     Ok(())
+}
+
+/// Where completed tasks are archived to, absent an explicit `--done-file`.
+///
+/// Beside todo.txt, wherever that turned out to be — so that `td archive` and
+/// `td task` agree about where a finished task went without either consulting
+/// the config's `done_file`, which only `Config::get_done_path` honours.
+fn done_beside(todo_path: &Path) -> PathBuf {
+    todo_path
+        .parent()
+        .map(|p| p.join("done.txt"))
+        .unwrap_or_else(|| PathBuf::from("done.txt"))
 }
 
 /// Parse trailing arguments into task IDs and text

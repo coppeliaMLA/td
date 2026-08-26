@@ -9,6 +9,7 @@ A command-line tool for managing todo.txt files with automatic time context mana
 - **Smart Filtering**: Filter by projects (`+project`), contexts (`@context`), and priorities (`A-B`)
 - **Time Contexts**: Automatic management of time-based contexts (`@today`, `@tomorrow`, `@thisweek`, etc.)
 - **Recurring Tasks**: Tasks tagged with `rec:` and `due:` auto-create their next occurrence on completion
+- **Task Lookup**: `td task` shows everything about one task — including whether it was completed — found by id, by `key:value` tag, or by text
 
 ## Installation
 
@@ -157,6 +158,30 @@ Filter by priority range:
 td list A-B     # priorities A and B
 td list A-C     # priorities A, B, and C
 ```
+
+### Inspecting a Single Task
+
+`td list` answers "what is on the list?". `td task` answers "what became of
+*that* one?" — every field td holds, including whether it has been completed.
+
+```bash
+td task 3                # by list number
+td task ccrm:42          # by key:value tag
+td task rent             # by a scrap of the text
+td task ccrm:1 ccrm:2    # several at once
+td task ccrm:42 --json   # for another program to read
+```
+
+It looks in `done.txt` as well as `todo.txt`, so a task that has been ticked
+off and archived still answers. That is what makes a tag the right handle for
+another tool to hold: list numbers are renumbered by every delete and every
+archive, but a `key:value` tag stamped on the line survives both. A program
+that adds its own tasks should stamp its own tag on them — `ccrm:42` — and ask
+after them by that.
+
+A selector that matches nothing is not an error: the JSON is an empty array,
+so "no such task" is something the caller can act on rather than parse out of
+stderr.
 
 ## Time Context System
 
