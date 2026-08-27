@@ -12,7 +12,7 @@
 //! disagreeing with it.
 
 use crate::output::Printer;
-use crate::selector::Selector;
+use crate::selector;
 use crate::todo_file::TodoFile;
 use anyhow::{bail, Result};
 use std::path::Path;
@@ -21,31 +21,13 @@ pub fn done(path: &Path, selectors: &[String], printer: &Printer) -> Result<()> 
     let mut todo = TodoFile::load(path)?;
     let today = chrono::Local::now().date_naive();
 
-    // Resolve every selector to a list number before touching anything, so a
-    // batch that is half nonsense reports all of it rather than the first bad
-    // one after having already written the file.
-    let mut wanted: Vec<(String, usize)> = Vec::new();
-    let mut not_found: Vec<String> = Vec::new();
-    for raw in selectors {
-        let selector = Selector::parse(raw);
-        if !selector.names_one() {
-            bail!(
-                "`td done` takes ids and key:value tags, not text — \
-                 `td list {raw}` will give you the id"
-            );
-        }
-        match todo.tasks.iter().find(|t| selector.matches(t, true)) {
-            Some(task) => wanted.push((raw.clone(), task.id)),
-            None => not_found.push(raw.clone()),
-        }
-    }
+    let (wanted, not_found) = selector::resolve(&todo.tasks, selectors, "done")?;
 
     let mut marked = Vec::new();
     let mut new_tasks = Vec::new();
     let mut rec_warnings = Vec::new();
 
-    for (_, id) in &wanted {
-        let id = *id;
+    for id in wanted {
         if let Some(task) = todo.get_task_mut(id) {
             if task.is_completed {
                 printer.print_warning(&format!("Task {} is already completed", id));

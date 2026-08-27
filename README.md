@@ -84,7 +84,8 @@ normally and a warning explains why.
 
 ```bash
 td delete 5 10 15
-td rm 5 10 15  # alias
+td rm 5 10 15          # alias
+td rm ccrm:42          # by key:value tag, for a task another tool added
 ```
 
 ### Modifying Tasks
@@ -184,10 +185,18 @@ A selector that matches nothing is not an error: the JSON is an empty array,
 so "no such task" is something the caller can act on rather than parse out of
 stderr.
 
-`td done` takes the same handles, with one exception: **text is refused**.
-Showing you the three tasks that match "rent" is helpful; completing all three
-is not something reading the output undoes. So `td done 3` and
-`td done ccrm:42` work, and `td done rent` tells you to find the id first.
+`td done` and `td rm` take the same handles, with one exception: **text is
+refused**. Showing you the three tasks that match "rent" is helpful; completing
+or deleting all three is not something reading the output undoes. So
+`td done 3` and `td rm ccrm:42` work, and `td done rent` tells you to find the
+id first. The rule lives in one place — `Selector::names_one` — so the commands
+that change a task cannot drift apart about it.
+
+The JSON carries both `description` and `text`. `description` is the line as
+written, markup and all; `text` is what the task *says*, with `+project`,
+`@context` and `key:value` taken off. A program keeping its own copy of a
+task's title wants `text`, and should not re-implement the stripping — td is
+what parsed the line.
 
 ## Time Context System
 

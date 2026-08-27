@@ -67,6 +67,42 @@ impl Selector {
     }
 }
 
+/// Resolve selectors to list numbers in `todo.txt`, refusing text.
+///
+/// Shared by every command that *changes* a task rather than showing one, so
+/// the "an id or a tag, never text" rule lives in one place and cannot drift
+/// between them. `command` names the caller, for the message you get when you
+/// try anyway.
+///
+/// Everything is resolved before the caller touches the file, so a batch that
+/// is half nonsense reports all of the bad half rather than the first bad one
+/// after having already saved.
+///
+/// Returns the ids it found, in the order asked, and the selectors it could
+/// not place.
+pub fn resolve(
+    tasks: &[Task],
+    selectors: &[String],
+    command: &str,
+) -> anyhow::Result<(Vec<usize>, Vec<String>)> {
+    let mut found = Vec::new();
+    let mut missing = Vec::new();
+    for raw in selectors {
+        let selector = Selector::parse(raw);
+        if !selector.names_one() {
+            anyhow::bail!(
+                "`td {command}` takes ids and key:value tags, not text — \
+                 `td list {raw}` will give you the id"
+            );
+        }
+        match tasks.iter().find(|t| selector.matches(t, true)) {
+            Some(task) => found.push(task.id),
+            None => missing.push(raw.clone()),
+        }
+    }
+    Ok((found, missing))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +134,33 @@ mod tests {
         assert!(Selector::parse("3").names_one());
         assert!(Selector::parse("ccrm:42").names_one());
         assert!(!Selector::parse("rent").names_one());
+    }
+
+    fn tasks() -> Vec<Task> {
+        vec![
+            Task::parse(1, "Buy milk ccrm:1"),
+            Task::parse(2, "Pay the rent ccrm:2"),
+        ]
+    }
+
+    #[test]
+    fn resolve_places_ids_and_tags_and_names_what_it_cannot() {
+        let (found, missing) = resolve(
+            &tasks(),
+            &["1".into(), "ccrm:2".into(), "ccrm:99".into()],
+            "done",
+        )
+        .unwrap();
+        assert_eq!(found, vec![1, 2]);
+        assert_eq!(missing, vec!["ccrm:99".to_string()]);
+    }
+
+    #[test]
+    fn resolve_refuses_text_and_names_the_command() {
+        let err = resolve(&tasks(), &["rent".into()], "rm").unwrap_err();
+        let message = format!("{err}");
+        assert!(message.contains("`td rm` takes ids"), "{message}");
+        assert!(message.contains("td list rent"), "{message}");
     }
 
     #[test]

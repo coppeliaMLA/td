@@ -127,8 +127,13 @@ fn print_detail(entry: &Found, printer: &Printer) {
 /// The same facts, for a caller that is not a person.
 ///
 /// Written by hand rather than derived, so that `Task` stays a parser and this
-/// stays a stable contract: ccrm reads `completed` and `tags.ccrm`, and neither
-/// should move because a field was renamed in there.
+/// stays a stable contract: ccrm reads `completed`, `text` and `tags.ccrm`, and
+/// none of them should move because a field was renamed in there.
+///
+/// `text` and `description` are both here on purpose. `description` is the line
+/// as written, markup and all, which is what you want to look at; `text` is
+/// what the task says with the markup removed, which is what a caller keeping
+/// its own copy of the title wants to store.
 fn as_json(found: &[Found]) -> String {
     let objects: Vec<String> = found
         .iter()
@@ -148,6 +153,7 @@ fn as_json(found: &[Found]) -> String {
                     opt(task.creation_date.map(|d| d.to_string()))
                 ),
                 format!("\"priority\":{}", opt(task.priority.map(|p| p.to_string()))),
+                format!("\"text\":{}", quote(&task.text())),
                 format!("\"description\":{}", quote(&task.description)),
                 format!("\"raw\":{}", quote(&task.raw)),
                 format!("\"due\":{}", opt(task.due().map(|d| d.to_string()))),

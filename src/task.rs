@@ -154,6 +154,27 @@ impl Task {
         self.completion_date = Some(chrono::Local::now().date_naive());
     }
 
+    /// The description with its markup taken out: no `+project`, no
+    /// `@context`, no `key:value` tag. What the task actually *says*.
+    ///
+    /// Defined as the exact complement of what [`Task::parse`] pulled out, so
+    /// `text` and `projects`/`contexts`/`tags` between them account for every
+    /// word and cannot disagree. That does mean a stray colon counts as
+    /// markup — `Ring back at 4:30` yields a `4:30` tag and loses it here —
+    /// which is the price of one rule instead of a list of blessed keys.
+    ///
+    /// It exists for callers that keep their own copy of a task and want the
+    /// title without the bookkeeping: see the `text` field of `td task --json`.
+    pub fn text(&self) -> String {
+        self.description
+            .split_whitespace()
+            .filter(|word| {
+                !word.starts_with('+') && !word.starts_with('@') && !TAG_RE.is_match(word)
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
     /// Look up the first value for a `key:value` tag.
     pub fn tag(&self, key: &str) -> Option<&str> {
         self.tags.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
@@ -287,6 +308,31 @@ mod tests {
 
     fn ymd(y: i32, m: u32, d: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    #[test]
+    fn test_text_is_the_description_without_its_markup() {
+        let task = Task::parse(
+            1,
+            "(A) Reply to Magda Woods +q3-outreach @admin due:2026-08-24 ccrm:42",
+        );
+        assert_eq!(task.text(), "Reply to Magda Woods");
+        // The whole description is still there for anyone who wants it.
+        assert!(task.description.contains("+q3-outreach"));
+    }
+
+    #[test]
+    fn test_text_of_a_bare_task_is_the_task() {
+        assert_eq!(Task::parse(1, "Buy groceries").text(), "Buy groceries");
+    }
+
+    #[test]
+    fn test_text_treats_any_colon_word_as_markup() {
+        // Documented consequence of defining `text` as the complement of what
+        // was parsed out: td reads `4:30` as a tag, so it goes.
+        let task = Task::parse(1, "Ring back at 4:30");
+        assert_eq!(task.tag("4"), Some("30"));
+        assert_eq!(task.text(), "Ring back at");
     }
 
     #[test]
