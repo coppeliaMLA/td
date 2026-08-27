@@ -65,15 +65,21 @@ enum Commands {
     },
 
     /// Delete tasks
+    ///
+    /// A task is named by its list number (`td rm 3`) or by a `key:value` tag
+    /// (`td rm ccrm:42`). Text is refused: it would delete everything that
+    /// matched.
     Delete {
-        /// Task IDs to delete
-        ids: Vec<usize>,
+        /// Task ids or `key:value` tags to delete
+        #[arg(required = true)]
+        selectors: Vec<String>,
     },
 
     /// Alias for delete
     Rm {
-        /// Task IDs to delete
-        ids: Vec<usize>,
+        /// Task ids or `key:value` tags to delete
+        #[arg(required = true)]
+        selectors: Vec<String>,
     },
 
     /// Append text to tasks (usage: td append 1 2 3 -- "text to append")
@@ -240,8 +246,8 @@ fn main() -> Result<()> {
             commands::done(&todo_path, &selectors, &printer)?;
         }
 
-        Commands::Delete { ids } | Commands::Rm { ids } => {
-            commands::delete(&todo_path, &ids, &printer)?;
+        Commands::Delete { selectors } | Commands::Rm { selectors } => {
+            commands::delete(&todo_path, &selectors, &printer)?;
         }
 
         Commands::Append { ids } => {

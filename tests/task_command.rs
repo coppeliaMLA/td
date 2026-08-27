@@ -201,3 +201,64 @@ fn a_recurring_task_completed_by_tag_still_spawns_its_successor() {
     let content = fs::read_to_string(&todo_path).unwrap();
     assert!(content.contains("due:2026-09-01"), "{content}");
 }
+
+/// Dropping a task from outside: ccrm removes a line it no longer wants by the
+/// tag it stamped on it, never by a line number it would have to look up first.
+#[test]
+fn a_task_can_be_deleted_by_its_tag() {
+    let dir = tempdir().unwrap();
+    let todo_path = dir.path().join("todo.txt");
+    let path = todo_path.to_str().unwrap();
+    fs::write(&todo_path, "Buy milk ccrm:1\nReply to Magda ccrm:2\nPay rent\n").unwrap();
+
+    td().args(["-f", path, "rm", "ccrm:2"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Deleted 2: Reply to Magda"));
+
+    let content = fs::read_to_string(&todo_path).unwrap();
+    assert_eq!(content, "Buy milk ccrm:1\nPay rent\n");
+
+    // And it is gone from td's answer, which is how ccrm learns of it.
+    td().args(["-f", path, "task", "ccrm:2", "--json"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("[]"));
+}
+
+#[test]
+fn deleting_by_text_is_refused_rather_than_guessed_at() {
+    let dir = tempdir().unwrap();
+    let todo_path = dir.path().join("todo.txt");
+    fs::write(&todo_path, "Pay the rent\nChase the rent review\n").unwrap();
+
+    td().args(["-f", todo_path.to_str().unwrap(), "rm", "rent"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("`td rm` takes ids"));
+
+    assert_eq!(
+        fs::read_to_string(&todo_path).unwrap(),
+        "Pay the rent\nChase the rent review\n"
+    );
+}
+
+/// `text` is what the task says; `description` is the line as written. A caller
+/// keeping its own copy of the title wants the first and would have to
+/// re-implement td's parsing to get it.
+#[test]
+fn the_json_carries_the_text_apart_from_the_markup() {
+    let dir = tempdir().unwrap();
+    let todo_path = dir.path().join("todo.txt");
+    fs::write(
+        &todo_path,
+        "(A) Reply to Magda Woods +q3-outreach @admin due:2026-08-24 ccrm:42\n",
+    )
+    .unwrap();
+
+    td().args(["-f", todo_path.to_str().unwrap(), "task", "ccrm:42", "--json"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"text\":\"Reply to Magda Woods\""))
+        .stdout(predicate::str::contains("+q3-outreach"));
+}
