@@ -13,6 +13,9 @@ lazy_static! {
     static ref TAG_RE: Regex = Regex::new(r"([^\s:]+):(\S+)").unwrap();
     // the due: tag specifically, for in-place rewriting (\b avoids `overdue:`)
     static ref DUE_RE: Regex = Regex::new(r"\bdue:\S+").unwrap();
+    // a due date written with a stray space, `due: 2026-10-01`, which TAG_RE
+    // would otherwise miss, leaving the task looking undated
+    static ref SPACED_DUE_RE: Regex = Regex::new(r"\bdue:\s+(\d{4}-\d{2}-\d{2})\b").unwrap();
     // a recurrence spec: optional `+` (strict) then a count and a unit
     static ref REC_RE: Regex = Regex::new(r"^(\+?)(\d+)([dwmy])$").unwrap();
     // a `rec:` marker token, whether or not it has a valid value attached;
@@ -57,6 +60,9 @@ impl Task {
     pub fn parse(id: usize, line: &str) -> Self {
         let mut remaining = line.trim().to_string();
         let raw = remaining.clone();
+
+        // Close up `due: YYYY-MM-DD` so the date parses as a due: tag
+        remaining = SPACED_DUE_RE.replace_all(&remaining, "due:$1").to_string();
 
         // Check for completion
         let is_completed = COMPLETED_RE.is_match(&remaining);
@@ -370,6 +376,13 @@ mod tests {
         let task = Task::parse(1, "2020-01-01 Water plants due:2020-01-15 rec:+3d");
         let next = task.next_occurrence(ymd(2020, 1, 20)).unwrap();
         assert_eq!(next.creation_date, Some(ymd(2020, 1, 1)));
+    }
+
+    #[test]
+    fn test_due_with_stray_space() {
+        let task = Task::parse(1, "Cancel chatgpt plus due: 2026-10-01 @thismonth");
+        assert_eq!(task.due(), Some(ymd(2026, 10, 1)));
+        assert_eq!(task.description, "Cancel chatgpt plus due:2026-10-01 @thismonth");
     }
 
     #[test]
