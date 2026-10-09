@@ -1,9 +1,9 @@
 //! `td done` — the one place a task is completed.
 //!
 //! Takes the same handles [`crate::commands::show`] does, minus one: a list
-//! number or a `key:value` tag, but not a scrap of text. Showing you three
-//! tasks that match "rent" is helpful; completing all three is not something
-//! the output can undo.
+//! number (or a range of them, `567-590`) or a `key:value` tag, but not a
+//! scrap of text. Showing you three tasks that match "rent" is helpful;
+//! completing all three is not something the output can undo.
 //!
 //! The tag is what makes this reachable from outside. ccrm raises tasks here
 //! and stamps `ccrm:42` on the line, so `td done ccrm:42` closes the right one
@@ -21,7 +21,8 @@ pub fn done(path: &Path, selectors: &[String], printer: &Printer) -> Result<()> 
     let mut todo = TodoFile::load(path)?;
     let today = chrono::Local::now().date_naive();
 
-    let (wanted, not_found) = selector::resolve(&todo.tasks, selectors, "done")?;
+    let selectors = selector::expand_ranges(selectors)?;
+    let (wanted, not_found) = selector::resolve(&todo.tasks, &selectors, "done")?;
 
     let mut marked = Vec::new();
     let mut new_tasks = Vec::new();

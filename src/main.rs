@@ -55,11 +55,11 @@ enum Commands {
 
     /// Mark tasks as done
     ///
-    /// A task is named by its list number (`td done 3`) or by a `key:value`
-    /// tag (`td done ccrm:42`). Text is refused: it would complete everything
-    /// that matched.
+    /// A task is named by its list number (`td done 3`), a range of list
+    /// numbers (`td done 567-590`), or a `key:value` tag (`td done ccrm:42`).
+    /// Text is refused: it would complete everything that matched.
     Done {
-        /// Task ids or `key:value` tags to mark as done
+        /// Task ids, id ranges (`567-590`), or `key:value` tags to mark as done
         #[arg(required = true)]
         selectors: Vec<String>,
     },

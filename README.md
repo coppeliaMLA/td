@@ -48,6 +48,7 @@ Mark tasks as done by their line numbers:
 
 ```bash
 td done 23 45 12
+td done 567-590        # a range of ids, inclusive
 td done ccrm:42        # by key:value tag, for a task another tool added
 ```
 

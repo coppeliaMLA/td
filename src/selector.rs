@@ -67,6 +67,36 @@ impl Selector {
     }
 }
 
+/// Expand any `a-b` id ranges into the ids they cover, leaving everything
+/// else as it was.
+///
+/// `td done 567-590` is a range of list numbers, inclusive at both ends; `#`
+/// is allowed on either side, as it is on a single id. A backwards range is
+/// refused rather than guessed at, since it is more likely a typo than a
+/// request.
+pub fn expand_ranges(selectors: &[String]) -> anyhow::Result<Vec<String>> {
+    let mut expanded = Vec::new();
+    for raw in selectors {
+        match parse_range(raw) {
+            Some((start, end)) if start > end => {
+                anyhow::bail!("`{raw}` runs backwards — did you mean {end}-{start}?")
+            }
+            Some((start, end)) => expanded.extend((start..=end).map(|id| id.to_string())),
+            None => expanded.push(raw.clone()),
+        }
+    }
+    Ok(expanded)
+}
+
+fn parse_range(raw: &str) -> Option<(usize, usize)> {
+    let (start, end) = raw.trim().split_once('-')?;
+    let id = |s: &str| {
+        let s = s.trim();
+        s.strip_prefix('#').unwrap_or(s).parse::<usize>().ok()
+    };
+    Some((id(start)?, id(end)?))
+}
+
 /// Resolve selectors to list numbers in `todo.txt`, refusing text.
 ///
 /// Shared by every command that *changes* a task rather than showing one, so
@@ -161,6 +191,24 @@ mod tests {
         let message = format!("{err}");
         assert!(message.contains("`td rm` takes ids"), "{message}");
         assert!(message.contains("td list rent"), "{message}");
+    }
+
+    #[test]
+    fn a_range_expands_inclusively_and_leaves_the_rest_alone() {
+        let expanded = expand_ranges(&[
+            "3-5".into(),
+            "#8-#9".into(),
+            "12".into(),
+            "ccrm:4-6".into(),
+        ])
+        .unwrap();
+        assert_eq!(expanded, vec!["3", "4", "5", "8", "9", "12", "ccrm:4-6"]);
+    }
+
+    #[test]
+    fn a_backwards_range_is_refused() {
+        let err = expand_ranges(&["590-567".into()]).unwrap_err();
+        assert!(format!("{err}").contains("567-590"), "{err}");
     }
 
     #[test]
