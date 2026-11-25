@@ -368,6 +368,27 @@ fn test_update_time_context() {
 }
 
 #[test]
+fn test_long_grass() {
+    let dir = tempdir().unwrap();
+    let todo_path = dir.path().join("todo.txt");
+    fs::write(
+        &todo_path,
+        "(A) 2026-01-02 Task one @today due:2026-12-01 +work\nTask two due: 2026-10-01 @thisweek\nTask three\n",
+    )
+    .unwrap();
+
+    td().args(["-f", todo_path.to_str().unwrap(), "lg", "1", "2", "3"])
+        .assert()
+        .success();
+
+    let content = fs::read_to_string(&todo_path).unwrap();
+    assert_eq!(
+        content,
+        "(C) 2026-01-02 Task one +work @nextquarter\n(C) Task two @nextquarter\n(C) Task three @nextquarter\n"
+    );
+}
+
+#[test]
 fn test_archive() {
     let dir = tempdir().unwrap();
     let todo_path = dir.path().join("todo.txt");

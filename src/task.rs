@@ -23,6 +23,17 @@ lazy_static! {
     static ref REC_MARKER_RE: Regex = Regex::new(r"(?:^|\s)rec:").unwrap();
 }
 
+/// Strip any `due:` date from a task description, including one written with
+/// a stray space (`due: 2026-10-01`), and tidy up the gap it leaves.
+pub fn remove_due(description: &str) -> String {
+    let closed = SPACED_DUE_RE.replace_all(description, "due:$1");
+    DUE_RE
+        .replace_all(&closed, "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Extract all `key:value` tags from a piece of text, preserving order.
 fn extract_tags(s: &str) -> Vec<(String, String)> {
     TAG_RE

@@ -12,6 +12,6 @@ pub use list::list;
 pub use done::done;
 pub use delete::delete;
 pub use modify::{append, prepend, replace, priority};
-pub use update::update;
+pub use update::{long_grass, update};
 pub use archive::archive;
 pub use show::task;

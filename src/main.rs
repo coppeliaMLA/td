@@ -140,6 +140,13 @@ enum Commands {
         ids: Vec<usize>,
     },
 
+    /// Long grass: set priority (C), move to @nextquarter, drop any due: date
+    Lg {
+        /// Task IDs to kick into the long grass
+        #[arg(required = true)]
+        ids: Vec<usize>,
+    },
+
     /// Run automatic time context transitions
     TimeUpdate,
 
@@ -281,6 +288,10 @@ fn main() -> Result<()> {
 
         Commands::Update { ids, context } => {
             commands::update(&todo_path, &ids, &context, &printer)?;
+        }
+
+        Commands::Lg { ids } => {
+            commands::long_grass(&todo_path, &ids, &printer)?;
         }
 
         Commands::TimeUpdate => {

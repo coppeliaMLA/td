@@ -1,5 +1,5 @@
 use crate::output::Printer;
-use crate::task::Task;
+use crate::task::{remove_due, Task};
 use crate::time_context::{
     apply_transitions, get_transitions_for_date, set_time_context, time_context_for_due, today,
     TimeContext,
@@ -46,6 +46,45 @@ pub fn update(path: &Path, ids: &[usize], context: &str, printer: &Printer) -> R
                 id,
                 task.description
             ));
+        }
+    }
+
+    Ok(())
+}
+
+/// Long grass: kick tasks into the long grass — priority (C), `@nextquarter`,
+/// and no `due:` date, since a deadline would drag them straight back out at
+/// the next `time-update`.
+pub fn long_grass(path: &Path, ids: &[usize], printer: &Printer) -> Result<()> {
+    let mut todo = TodoFile::load(path)?;
+
+    let mut modified = Vec::new();
+    let mut not_found = Vec::new();
+
+    for &id in ids {
+        if let Some(task) = todo.get_task_mut(id) {
+            let new_desc = set_time_context(&remove_due(&task.description), TimeContext::NextQuarter);
+            task.priority = Some('C');
+            *task = Task::parse(task.id, &format_task_with_desc(task, &new_desc));
+            modified.push(id);
+        } else {
+            not_found.push(id);
+        }
+    }
+
+    if !not_found.is_empty() {
+        printer.print_error(&format!("Tasks not found: {:?}", not_found));
+    }
+
+    if modified.is_empty() {
+        bail!("No tasks were modified");
+    }
+
+    todo.save()?;
+
+    for &id in &modified {
+        if let Some(task) = todo.get_task(id) {
+            printer.print_success(&format!("Long grass for task {}: {}", id, task));
         }
     }
 

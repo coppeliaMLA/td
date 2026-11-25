@@ -126,6 +126,13 @@ td update today 34 66    # Set tasks 34 and 66 to @today
 td update nextweek 12    # Set task 12 to @nextweek
 ```
 
+Kick tasks into the long grass — priority `(C)`, `@nextquarter`, and any
+`due:` date removed (so `time-update` won't pull them back):
+
+```bash
+td lg 12 40
+```
+
 ### Listing and Filtering Tasks
 
 List all tasks:
